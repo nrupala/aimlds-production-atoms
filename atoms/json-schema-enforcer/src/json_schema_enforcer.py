@@ -56,6 +56,11 @@ MAX_REF_DEPTH = 50
 
 
 def _type_name(value):
+    """Return the JSON type name for a Python value.
+
+        Booleans are reported before integers, integral floats as
+        ``integer``, other floats as ``number``, and ``None`` as ``null``.
+    """
     if isinstance(value, bool):
         return "boolean"
     if isinstance(value, int):
@@ -72,10 +77,19 @@ def _type_name(value):
 
 
 def _is_number(value):
+    """Return True when a value is a JSON number.
+
+        Booleans are excluded even though Python treats them as integers.
+    """
     return not isinstance(value, bool) and isinstance(value, (int, float))
 
 
 def _type_matches(value, expected):
+    """Return True when a value matches an expected JSON type name.
+
+        The expected name ``number`` accepts both integer and number
+        values; every other name must equal the value's type name exactly.
+    """
     actual = _type_name(value)
     if expected == "number":
         return actual in ("integer", "number")
@@ -83,6 +97,11 @@ def _type_matches(value, expected):
 
 
 def _json_equal(a, b):
+    """Return True when two JSON values are equal under JSON semantics.
+
+        Booleans never equal numbers, int and float compare by numeric
+        value, and dicts and lists compare recursively element by element.
+    """
     if isinstance(a, bool) != isinstance(b, bool):
         return False
     if _is_number(a) and _is_number(b):
@@ -103,6 +122,11 @@ def _json_equal(a, b):
 
 
 def _brief(value):
+    """Return a short JSON rendering of a value for violation messages.
+
+        The rendering is sorted by key and truncated to 60 characters;
+        values that cannot be serialised fall back to ``repr``.
+    """
     try:
         s = json.dumps(value, sort_keys=True)
     except (TypeError, ValueError):
@@ -111,23 +135,43 @@ def _brief(value):
 
 
 def _escape(segment):
+    """Escape a property name for use as a JSON Pointer segment.
+
+        Tildes are replaced first, then slashes, per RFC 6901.
+    """
     return segment.replace("~", "~0").replace("/", "~1")
 
 
 class _Ctx:
     def __init__(self, root_schema):
+        """Initialise a validation context for a root schema.
+
+            Stores the root schema and starts with no violations, no checks
+            performed, and no unsupported keywords recorded.
+        """
         self.root = root_schema
         self.violations = []
         self.checks = 0
         self.unsupported = set()
 
     def fail(self, path, rule, expected, found):
+        """Record one violation on the context.
+
+            Appends a dict with the payload path, the rule broken, what was
+            expected, and what was found.
+        """
         self.violations.append(
             {"path": path, "rule": rule, "expected": expected, "found": found}
         )
 
 
 def _resolve_ref(ref, ctx):
+    """Resolve a local ``$ref`` against the root schema.
+
+        ``#`` returns the root schema itself and ``#/a/b`` walks the
+        schema as a JSON Pointer. Returns None when the reference is
+        not local, a segment is missing, or the target is not an object.
+    """
     if ref == "#":
         return ctx.root
     if not ref.startswith("#/"):
@@ -142,6 +186,13 @@ def _resolve_ref(ref, ctx):
 
 
 def _validate(value, schema, path, ctx, depth):
+    """Validate a value against a schema, recording results in the context.
+
+        Unsupported keywords are collected on the context, keywords are
+        evaluated in the fixed KEYWORD_ORDER, every violation is appended
+        rather than stopping at the first, and ``depth`` bounds ``$ref``
+        recursion.
+    """
     for key in schema:
         if key not in SUPPORTED and key not in ANNOTATIONS:
             ctx.unsupported.add(key)
@@ -386,6 +437,12 @@ def stamp(result):
 
 
 def main(argv):
+    """Run the command-line entry point.
+
+        Expects one argument naming a JSON file holding the evaluate
+        payload, prints the result and its stamp, and returns 0 when
+        valid, 1 when invalid, and 2 on usage error.
+    """
     if len(argv) != 2:
         print("usage: json_schema_enforcer.py <payload.json>",
               file=sys.stderr)

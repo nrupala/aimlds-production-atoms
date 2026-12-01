@@ -48,6 +48,12 @@ MANIFEST_SPEC = {
 
 
 def _validate_value(value, spec, path):
+    """Validate one value against a manifest spec entry.
+
+        Raises ValueError naming the field path when a string, boolean,
+        number, list, or object value does not match its spec; list and
+        object specs recurse into their elements and fields.
+    """
     if spec == "string":
         if not isinstance(value, str):
             raise ValueError(f"{path} must be a string")
@@ -69,6 +75,11 @@ def _validate_value(value, spec, path):
 
 
 def _validate_fields(obj, spec, prefix):
+    """Validate the present fields of an object against a field spec.
+
+        Fields absent from the object are skipped; each present field is
+        checked with its dotted path built from the prefix.
+    """
     for field, fspec in spec.items():
         if field not in obj:
             continue
@@ -77,6 +88,10 @@ def _validate_fields(obj, spec, prefix):
 
 
 def _validate_manifest(manifest):
+    """Validate a payload manifest against MANIFEST_SPEC.
+
+        Checks only the fields present, delegating to the field validator.
+    """
     _validate_fields(manifest, MANIFEST_SPEC, "")
 
 
@@ -129,6 +144,12 @@ _TAG_RE = re.compile(r"<[^>]*>")
 
 
 def _scheme_of(target):
+    """Return the lower-cased scheme of a link target.
+
+        The scheme is the text before the first colon, stripped of
+        surrounding whitespace; returns an empty string when the target
+        contains no colon.
+    """
     head = target.split(":", 1)
     if len(head) == 1:
         return ""
@@ -136,6 +157,13 @@ def _scheme_of(target):
 
 
 def _sanitize_pass(segment, opts, counts):
+    """Run one sanitisation pass over a prose segment.
+
+        Removes active blocks and comments, optionally removes markdown
+        images, neutralises dangerous link and attribute targets, and
+        optionally strips remaining HTML tags, updating the removal
+        counts in place and returning the rewritten segment.
+    """
     # 1. Active blocks, whole. An unclosed active tag removes to the
     # end of the segment — conservative on doubt.
     segment, n = _ACTIVE_BLOCK_RE.subn("", segment)
@@ -176,6 +204,12 @@ def _sanitize_pass(segment, opts, counts):
 
 
 def _sanitize_prose(segment, opts, counts):
+    """Sanitise a prose segment to a fixpoint.
+
+        Repeats the single pass until the segment is stable, at most
+        eight times, so a removal that joins surrounding text into a
+        new active tag is itself removed.
+    """
     # Fixpoint: a removal can join the surrounding text into a new
     # active tag (nested-tag re-formation), so repeat the pass until
     # the segment is stable. Benign input is idempotent — the second
@@ -267,6 +301,12 @@ def stamp(result):
 
 
 def main(argv):
+    """Run the command-line entry point.
+
+        Expects one argument naming a JSON file holding the evaluate
+        payload, prints the result and its stamp, and returns 0 on
+        success and 2 on usage error.
+    """
     if len(argv) != 2:
         print("usage: markdown_sanitizer.py <payload.json>", file=sys.stderr)
         return 2

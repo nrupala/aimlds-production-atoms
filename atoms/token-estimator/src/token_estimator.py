@@ -45,6 +45,12 @@ MANIFEST_SPEC = {
 
 
 def _validate_value(value, spec, path):
+    """Validate one value against a manifest spec entry.
+
+        Raises ValueError naming the field path when a string, boolean,
+        number, list, or object value does not match its spec; list and
+        object specs recurse into their elements and fields.
+    """
     if spec == "string":
         if not isinstance(value, str):
             raise ValueError(f"{path} must be a string")
@@ -66,6 +72,11 @@ def _validate_value(value, spec, path):
 
 
 def _validate_fields(obj, spec, prefix):
+    """Validate the present fields of an object against a field spec.
+
+        Fields absent from the object are skipped; each present field is
+        checked with its dotted path built from the prefix.
+    """
     for field, fspec in spec.items():
         if field not in obj:
             continue
@@ -74,6 +85,10 @@ def _validate_fields(obj, spec, prefix):
 
 
 def _validate_manifest(manifest):
+    """Validate a payload manifest against MANIFEST_SPEC.
+
+        Checks only the fields present, delegating to the field validator.
+    """
     _validate_fields(manifest, MANIFEST_SPEC, "")
 
 
@@ -89,6 +104,12 @@ _SEGMENT_RE = re.compile(
 
 
 def _estimate_hundredths(text, family):
+    """Estimate a text in hundredths of a token for a model family.
+
+        Segments the text into CJK, word, number, punctuation, whitespace,
+        and other runs, weights each class as described in the module
+        docstring, and returns the total hundredths and the word count.
+    """
     total = 0
     words = 0
     for m in _SEGMENT_RE.finditer(text):
@@ -183,6 +204,12 @@ def stamp(result):
 
 
 def main(argv):
+    """Run the command-line entry point.
+
+        Expects one argument naming a JSON file holding the evaluate
+        payload, prints the result and its stamp, and returns 0 on
+        success and 2 on usage error.
+    """
     if len(argv) != 2:
         print("usage: token_estimator.py <payload.json>", file=sys.stderr)
         return 2
